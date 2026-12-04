@@ -14,5 +14,5 @@ jobs:
   release:
     # No feature list: the crate has no optional functionality, and gpu-tests
     # only gates tests.
-    uses: GregorLueg/personal-actions/.github/workflows/rust-release.yml@v1
+    uses: bixverse/actions/.github/workflows/rust-release.yml@v1
     secrets: inherit

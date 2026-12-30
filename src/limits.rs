@@ -6,6 +6,7 @@
 //! can be asserted in a unit test on a machine that has none of those
 //! properties.
 
+use cubecl::ir::features::Plane;
 use cubecl::prelude::*;
 
 use crate::errors::CubeclUtilsErrors;
@@ -40,7 +41,8 @@ pub struct GpuLimits {
     pub max_cube_dim: (u32, u32, u32),
     /// Largest single allocation or binding the device accepts, in bytes
     pub max_binding_bytes: u64,
-    /// Smallest plane size the device may use
+    /// Smallest plane size the device may use, `0` when it cannot run plane
+    /// operations at all
     pub plane_size_min: u32,
     /// Largest plane size the device may use
     pub plane_size_max: u32,
@@ -68,16 +70,26 @@ impl GpuLimits {
     /// wgpu implementation returns `u16::MAX` on every device regardless of
     /// what the adapter actually supports, which is a safe floor but discards
     /// headroom on hardware that allows more.
+    ///
+    /// An adapter can report a plane size without supporting plane operations,
+    /// and wgpu then rejects any shader that uses one. `plane_size_min` is `0`
+    /// there, so [`plane_uniform`] and [`plane_partitions`] rule planes out.
+    /// `plane_size_max` stays as reported, workgroup sizing still rounds to it.
     pub fn from_client(client: &Client) -> Self {
         let props = client.properties();
         let hw = &props.hardware;
+        let plane_size_min = if props.features.plane.contains(Plane::Ops) {
+            hw.plane_size_min
+        } else {
+            0
+        };
         Self {
             max_shared_bytes: hw.max_shared_memory_size,
             max_cube_count: hw.max_cube_count,
             max_units_per_cube: hw.max_units_per_cube,
             max_cube_dim: hw.max_cube_dim,
             max_binding_bytes: props.memory.max_page_size,
-            plane_size_min: hw.plane_size_min,
+            plane_size_min,
             plane_size_max: hw.plane_size_max,
         }
     }
@@ -261,8 +273,8 @@ pub fn plane_uniform(wg_size: u32, limits: &GpuLimits) -> bool {
 ///
 /// ### Returns
 ///
-/// `Some(n_planes)` when the device reports a single plane size that divides
-/// `wg_size`, `None` otherwise.
+/// `Some(n_planes)` when the device runs plane operations and reports a single
+/// plane size that divides `wg_size`, `None` otherwise.
 pub fn plane_partitions(wg_size: u32, limits: &GpuLimits) -> Option<u32> {
     let plane = limits.plane_size_min;
     if plane == 0 || plane != limits.plane_size_max || wg_size == 0 {
@@ -596,6 +608,20 @@ mod tests {
             ..apple()
         };
         assert_eq!(plane_partitions(256, &ranged), None);
+    }
+
+    #[test]
+    fn test_planes_ruled_out_without_plane_support() {
+        let l = GpuLimits {
+            plane_size_min: 0,
+            ..apple()
+        };
+        assert!(!plane_uniform(32, &l));
+        assert_eq!(plane_partitions(256, &l), None);
+        assert_eq!(
+            resolve_workgroup_size(256, &l),
+            resolve_workgroup_size(256, &apple())
+        );
     }
 
     // -- bindings --

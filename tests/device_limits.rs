@@ -9,6 +9,7 @@
 
 #![cfg(feature = "gpu-tests")]
 
+use cubecl::ir::features::Plane;
 use cubecl::wgpu::{WgpuDevice, WgpuRuntime};
 
 use cubecl_utils_rs::prelude::*;
@@ -51,12 +52,17 @@ fn test_report_device_limits() {
         resident_workgroups(32_768, &limits)
     );
 
-    // Nothing here should ever be zero. A backend reporting one is a backend
-    // this crate cannot size a dispatch for.
+    // Bar the smallest plane, nothing here should ever be zero. A backend
+    // reporting one is a backend this crate cannot size a dispatch for.
     assert!(limits.max_shared_bytes > 0, "no shared memory reported");
     assert!(limits.max_units_per_cube > 0, "no units per cube reported");
     assert!(limits.max_binding_bytes > 0, "no binding limit reported");
-    assert!(limits.plane_size_min > 0, "no plane size reported");
+    assert_eq!(
+        limits.plane_size_min > 0,
+        client.properties().features.plane.contains(Plane::Ops),
+        "smallest plane has to be zero exactly when planes cannot run"
+    );
+    assert!(limits.plane_size_max > 0, "no plane size reported");
     assert!(limits.plane_size_max >= limits.plane_size_min);
     let (cx, cy, cz) = limits.max_cube_count;
     assert!(cx > 0 && cy > 0 && cz > 0, "no cube count reported");

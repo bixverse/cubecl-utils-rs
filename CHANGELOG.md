@@ -1,5 +1,13 @@
 # News
 
+## 0.2.1
+
+**Fixes**
+
+- `GpuLimits::from_client` sets `plane_size_min` to `0` on adapters without
+  plane support, so `plane_uniform` and `plane_partitions` rule planes out
+  there. Unchanged on adapters that have it.
+
 ## 0.2.0
 
 **Features**

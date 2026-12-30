@@ -1,5 +1,13 @@
 # News
 
+## 0.3.1
+
+**Fixes**
+
+- `GpuLimits::from_client` sets `plane_size_min` to `0` on adapters without
+  plane support, so `plane_uniform` and `plane_partitions` rule planes out
+  there. Unchanged on adapters that have it.
+
 ## 0.3.0
 
 **Features**
@@ -12,6 +20,10 @@
 - `tall_skinny_gemm` for a tall `A` against a small `B`, inner dimension up to
   `TSMM_K_MAX`.
 - New errors `BufferTooSmall` and `InnerDimTooLarge`.
+
+## 0.2.1
+
+The plane support fix from 0.3.1, for crates still on 0.2.
 
 ## 0.2.0
 
